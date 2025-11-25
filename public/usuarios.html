@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gestión de Usuarios</title>
+  <!-- Bootstrap CSS -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <!-- Custom CSS -->
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Navbar -->
+  <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+    <div class="container-fluid">
+      <a class="navbar-brand" href="/">🎵 Sistema de Instrumentos</a>
+      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+      <div class="collapse navbar-collapse" id="navbarNav">
+        <ul class="navbar-nav ms-auto" id="menu">
+          <!-- Se llenará dinámicamente -->
+        </ul>
+      </div>
+    </div>
+  </nav>
+  
+  <div class="container page-container">
+    <div class="page-header">
+      <h1>👥 Gestión de Usuarios</h1>
+    </div>
+
+    <!-- Botón para crear -->
+    <button id="btn-nuevo" class="btn btn-success mb-3">
+      <i class="bi bi-person-plus"></i> Nuevo Usuario
+    </button>
+
+    <!-- Formulario para crear/editar -->
+    <div id="formulario-container" class="form-container mb-4" style="display:none;">
+      <h2 id="form-title" class="h4 mb-3">Crear Usuario</h2>
+      <form id="form-usuario">
+        <input type="hidden" id="usuario-id">
+        
+        <div class="row">
+          <div class="col-md-6 mb-3">
+            <label for="nombre" class="form-label">Nombre Completo</label>
+            <input type="text" class="form-control" id="nombre" name="nombre" placeholder="Nombre completo del usuario" required>
+          </div>
+          
+          <div class="col-md-6 mb-3">
+            <label for="correo" class="form-label">Correo Electrónico</label>
+            <input type="email" class="form-control" id="correo" name="correo" placeholder="usuario@example.com" required>
+          </div>
+        </div>
+        
+        <div class="row">
+          <div class="col-md-6 mb-3">
+            <label for="password" class="form-label">Contraseña</label>
+            <input type="password" class="form-control" id="password" name="password" placeholder="Mínimo 6 caracteres">
+            <p class="password-note mt-1" id="password-note">Mínimo 6 caracteres</p>
+          </div>
+          
+          <div class="col-md-6 mb-3">
+            <label for="rol" class="form-label">Rol</label>
+            <select class="form-select" id="rol" name="rol" required>
+              <option value="">Selecciona un rol</option>
+              <option value="ADMIN">👑 Administrador</option>
+              <option value="ASISTENTE">🎵 Asistente</option>
+              <option value="AUDITOR">👁️ Auditor</option>
+            </select>
+          </div>
+        </div>
+        
+        <div class="d-flex gap-2">
+          <button type="submit" class="btn btn-primary" id="btn-guardar">
+            💾 Guardar
+          </button>
+          <button type="button" class="btn btn-secondary" id="btn-cancelar">
+            ❌ Cancelar
+          </button>
+        </div>
+      </form>
+    </div>
+
+    <!-- Tabla de usuarios -->
+    <div class="table-container">
+      <div class="table-responsive">
+        <table class="table table-striped table-hover" id="tabla-usuarios">
+          <thead class="table-dark">
+            <tr>
+              <th>ID</th>
+              <th>Nombre</th>
+              <th>Correo</th>
+              <th>Rol</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody id="tbody-usuarios">
+            <tr>
+              <td colspan="5" class="text-center">
+                <div class="spinner-border text-primary" role="status">
+                  <span class="visually-hidden">Cargando...</span>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal para mensajes -->
+  <div id="modal" class="modal">
+    <div class="modal-content">
+      <div id="modal-icon" class="modal-icon"></div>
+      <h2 id="modal-title"></h2>
+      <p id="modal-message"></p>
+      <button class="modal-btn" onclick="cerrarModal()">Aceptar</button>
+    </div>
+  </div>
+
+  <!-- Bootstrap JS -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+  <script>
+    let editando = false;
+
+    // Función para mostrar modal
+    function mostrarModal(tipo, titulo, mensaje) {
+      const modal = document.getElementById('modal');
+      const icon = document.getElementById('modal-icon');
+      const title = document.getElementById('modal-title');
+      const message = document.getElementById('modal-message');
+      
+      if (tipo === 'success') {
+        icon.innerHTML = '✅';
+        icon.className = 'modal-icon success';
+      } else {
+        icon.innerHTML = '❌';
+        icon.className = 'modal-icon error';
+      }
+      
+      title.textContent = titulo;
+      message.textContent = mensaje;
+      modal.style.display = 'block';
+    }
+
+    // Función para cerrar modal
+    function cerrarModal() {
+      document.getElementById('modal').style.display = 'none';
+    }
+
+    // Cerrar modal al hacer clic fuera de él
+    window.onclick = function(event) {
+      const modal = document.getElementById('modal');
+      if (event.target == modal) {
+        cerrarModal();
+      }
+    }
+
+    // Cargar el menú
+    fetch('/menu')
+      .then(res => res.json())
+      .then(data => {
+        const menu = document.getElementById('menu');
+        data.forEach(item => {
+          const li = document.createElement('li');
+          li.className = 'nav-item';
+          
+          if (item.nombre === 'Cerrar Sesión') {
+            li.innerHTML = `<a class="nav-link text-warning" href="${item.url}">${item.nombre}</a>`;
+          } else {
+            li.innerHTML = `<a class="nav-link" href="${item.url}">${item.nombre}</a>`;
+          }
+          
+          menu.appendChild(li);
+        });
+      })
+      .catch(error => console.error('Error cargando el menú:', error));
+
+    // Cargar usuarios
+    function cargarUsuarios() {
+      fetch('/usuarios')
+        .then(res => res.json())
+        .then(usuarios => {
+          const tbody = document.getElementById('tbody-usuarios');
+          tbody.innerHTML = '';
+          
+          if (usuarios.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted">No hay usuarios registrados</td></tr>';
+            return;
+          }
+          
+          usuarios.forEach(user => {
+            // Badge de rol con colores
+            let rolBadge = '';
+            if (user.rol === 'ADMIN') {
+              rolBadge = `<span class="badge bg-danger">👑 ${user.rol}</span>`;
+            } else if (user.rol === 'ASISTENTE') {
+              rolBadge = `<span class="badge bg-primary">🎵 ${user.rol}</span>`;
+            } else {
+              rolBadge = `<span class="badge bg-secondary">👁️ ${user.rol}</span>`;
+            }
+            
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+              <td>${user.id}</td>
+              <td><strong>${user.nombre}</strong></td>
+              <td>${user.correo}</td>
+              <td>${rolBadge}</td>
+              <td>
+                <button class="btn btn-sm btn-primary" onclick="editarUsuario(${user.id})">✏️ Editar</button>
+                <button class="btn btn-sm btn-danger ms-1" onclick="eliminarUsuario(${user.id})">🗑️ Eliminar</button>
+              </td>
+            `;
+            tbody.appendChild(tr);
+          });
+        })
+        .catch(error => {
+          console.error('Error cargando usuarios:', error);
+          const tbody = document.getElementById('tbody-usuarios');
+          tbody.innerHTML = '<tr><td colspan="5" class="text-center text-danger">Error al cargar usuarios</td></tr>';
+        });
+    }
+
+    // Inicialmente ocultar el formulario
+    document.getElementById('formulario-container').style.display = 'none';
+
+    // Mostrar formulario para crear nuevo
+    document.getElementById('btn-nuevo').addEventListener('click', () => {
+      editando = false;
+      document.getElementById('form-title').textContent = 'Crear Usuario';
+      document.getElementById('form-usuario').reset();
+      document.getElementById('usuario-id').value = '';
+      document.getElementById('password').required = true;
+      document.getElementById('password-note').textContent = 'Mínimo 6 caracteres';
+      document.getElementById('formulario-container').style.display = 'block';
+      document.getElementById('formulario-container').scrollIntoView({ behavior: 'smooth' });
+    });
+
+    // Cancelar edición
+    document.getElementById('btn-cancelar').addEventListener('click', () => {
+      document.getElementById('form-usuario').reset();
+      document.getElementById('formulario-container').style.display = 'none';
+    });
+
+    // Guardar usuario (crear o editar)
+    document.getElementById('form-usuario').addEventListener('submit', (e) => {
+      e.preventDefault();
+      
+      const id = document.getElementById('usuario-id').value;
+      const password = document.getElementById('password').value;
+      
+      // Validar contraseña solo si se está creando o si se ingresó una nueva
+      if (!id && password.length < 6) {
+        mostrarModal('error', 'Error', 'La contraseña debe tener al menos 6 caracteres');
+        return;
+      }
+      
+      if (id && password && password.length < 6) {
+        mostrarModal('error', 'Error', 'La contraseña debe tener al menos 6 caracteres');
+        return;
+      }
+      
+      const datos = {
+        nombre: document.getElementById('nombre').value,
+        correo: document.getElementById('correo').value,
+        rol: document.getElementById('rol').value
+      };
+      
+      // Solo incluir password si se ingresó
+      if (password) {
+        datos.password = password;
+      }
+
+      const url = id ? `/usuarios/${id}` : '/usuarios';
+      const method = id ? 'PUT' : 'POST';
+
+      fetch(url, {
+        method: method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(datos)
+      })
+      .then(res => {
+        if (!res.ok) {
+          return res.json().then(err => {
+            throw new Error(err.error || 'Error al guardar');
+          });
+        }
+        return res.json();
+      })
+      .then(data => {
+        mostrarModal('success', '¡Éxito!', data.mensaje);
+        document.getElementById('form-usuario').reset();
+        document.getElementById('formulario-container').style.display = 'none';
+        cargarUsuarios();
+      })
+      .catch(err => {
+        mostrarModal('error', 'Error', err.message);
+      });
+    });
+
+    // Editar usuario
+    function editarUsuario(id) {
+      fetch(`/usuarios/${id}`)
+        .then(res => {
+          if (!res.ok) {
+            throw new Error('No se pudo obtener el usuario');
+          }
+          return res.json();
+        })
+        .then(user => {
+          editando = true;
+          document.getElementById('form-title').textContent = 'Editar Usuario';
+          document.getElementById('usuario-id').value = user.id;
+          document.getElementById('nombre').value = user.nombre;
+          document.getElementById('correo').value = user.correo;
+          document.getElementById('rol').value = user.rol;
+          document.getElementById('password').value = '';
+          document.getElementById('password').required = false;
+          document.getElementById('password-note').textContent = 'Déjalo vacío para mantener la contraseña actual';
+          document.getElementById('formulario-container').style.display = 'block';
+          document.getElementById('formulario-container').scrollIntoView({ behavior: 'smooth' });
+        })
+        .catch(err => {
+          mostrarModal('error', 'Error', err.message);
+        });
+    }
+
+    // Eliminar usuario
+    function eliminarUsuario(id) {
+      if (!confirm('¿Estás seguro de eliminar este usuario?')) return;
+      
+      fetch(`/usuarios/${id}`, { method: 'DELETE' })
+        .then(res => {
+          if (!res.ok) {
+            return res.json().then(err => {
+              throw new Error(err.error || 'Error al eliminar');
+            });
+          }
+          return res.json();
+        })
+        .then(data => {
+          mostrarModal('success', '¡Eliminado!', data.mensaje);
+          cargarUsuarios();
+        })
+        .catch(err => {
+          mostrarModal('error', 'Error', err.message);
+        });
+    }
+
+    // Cargar usuarios al iniciar
+    cargarUsuarios();
+  </script>
+</body>
+</html>

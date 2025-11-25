@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Búsqueda de Instrumentos</title>
+  <!-- Bootstrap CSS -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <!-- Custom CSS -->
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Navbar -->
+  <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+    <div class="container-fluid">
+      <a class="navbar-brand" href="/">🎵 Sistema de Instrumentos</a>
+      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+      <div class="collapse navbar-collapse" id="navbarNav">
+        <ul class="navbar-nav ms-auto" id="menu">
+          <!-- Se llenará dinámicamente -->
+        </ul>
+      </div>
+    </div>
+  </nav>
+
+  <div class="container page-container">
+    <div class="page-header">
+      <h1>🔍 Búsqueda de Instrumentos</h1>
+    </div>
+
+    <!-- Barra de búsqueda -->
+    <div class="mb-4">
+      <div class="input-group input-group-lg">
+        <span class="input-group-text bg-primary text-white">
+          🔎
+        </span>
+        <input 
+          type="text" 
+          class="form-control" 
+          id="search" 
+          placeholder="Buscar por nombre, categoría, estado o ubicación..." 
+          autofocus
+        />
+      </div>
+      <small class="text-muted">Escribe para filtrar los resultados en tiempo real</small>
+    </div>
+
+    <!-- Contador de resultados -->
+    <div class="mb-3">
+      <h5 id="contador" class="text-primary"></h5>
+    </div>
+    
+    <!-- Tabla de resultados -->
+    <div class="table-container">
+      <div class="table-responsive">
+        <table class="table table-striped table-hover" id="tabla-resultados">
+          <thead class="table-dark">
+            <tr>
+              <th>ID</th>
+              <th>Nombre</th>
+              <th>Categoría</th>
+              <th>Estado</th>
+              <th>Ubicación</th>
+            </tr>
+          </thead>
+          <tbody id="results">
+            <tr>
+              <td colspan="5" class="text-center">
+                <div class="spinner-border text-primary" role="status">
+                  <span class="visually-hidden">Cargando instrumentos...</span>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bootstrap JS -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+  <script>
+    let todosLosInstrumentos = []; // Guardar todos los instrumentos
+
+    // Cargar el menú
+    fetch('/menu')
+      .then(res => res.json())
+      .then(data => {
+        const menu = document.getElementById('menu');
+        data.forEach(item => {
+          const li = document.createElement('li');
+          li.className = 'nav-item';
+          
+          if (item.nombre === 'Cerrar Sesión') {
+            li.innerHTML = `<a class="nav-link text-warning" href="${item.url}">${item.nombre}</a>`;
+          } else {
+            li.innerHTML = `<a class="nav-link" href="${item.url}">${item.nombre}</a>`;
+          }
+          
+          menu.appendChild(li);
+        });
+      })
+      .catch(error => console.error('Error cargando el menú:', error));
+
+    // Cargar todos los instrumentos al inicio
+    fetch('/instrumentos')
+      .then(res => res.json())
+      .then(data => {
+        todosLosInstrumentos = data;
+        mostrarInstrumentos(todosLosInstrumentos);
+      })
+      .catch(error => {
+        console.error('Error cargando instrumentos:', error);
+        document.getElementById('results').innerHTML = '<tr><td colspan="5" class="text-center text-danger">Error al cargar instrumentos</td></tr>';
+      });
+
+    // Función para mostrar instrumentos en la tabla
+    function mostrarInstrumentos(instrumentos) {
+      const results = document.getElementById('results');
+      const contador = document.getElementById('contador');
+      
+      results.innerHTML = '';
+      
+      if (instrumentos.length === 0) {
+        results.innerHTML = '<tr><td colspan="5" class="text-center text-muted">No se encontraron instrumentos</td></tr>';
+        contador.innerHTML = '<span class="badge bg-secondary">0 resultados</span>';
+        return;
+      }
+
+      contador.innerHTML = `<span class="badge bg-success">${instrumentos.length} instrumento(s) encontrado(s)</span>`;
+
+      instrumentos.forEach(instrumento => {
+        // Badge de estado con colores
+        let estadoBadge = '';
+        if (instrumento.estado === 'DISPONIBLE') {
+          estadoBadge = `<span class="badge bg-success">${instrumento.estado}</span>`;
+        } else if (instrumento.estado === 'PRESTADO') {
+          estadoBadge = `<span class="badge bg-warning text-dark">${instrumento.estado}</span>`;
+        } else {
+          estadoBadge = `<span class="badge bg-danger">${instrumento.estado}</span>`;
+        }
+        
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${instrumento.id}</td>
+          <td><strong>${instrumento.nombre}</strong></td>
+          <td>${instrumento.categoria}</td>
+          <td>${estadoBadge}</td>
+          <td>${instrumento.ubicacion || '<em class="text-muted">N/A</em>'}</td>
+        `;
+        results.appendChild(tr);
+      });
+    }
+
+    // Filtrar instrumentos en tiempo real
+    document.getElementById('search').addEventListener('keyup', function() {
+      const query = this.value.trim().toLowerCase();
+      
+      // Si está vacío, mostrar todos
+      if (query === '') {
+        mostrarInstrumentos(todosLosInstrumentos);
+        return;
+      }
+
+      // Filtrar instrumentos localmente
+      const instrumentosFiltrados = todosLosInstrumentos.filter(instrumento => {
+        return (
+          instrumento.nombre.toLowerCase().includes(query) ||
+          instrumento.categoria.toLowerCase().includes(query) ||
+          instrumento.estado.toLowerCase().includes(query) ||
+          (instrumento.ubicacion && instrumento.ubicacion.toLowerCase().includes(query))
+        );
+      });
+
+      mostrarInstrumentos(instrumentosFiltrados);
+    });
+
+    // Highlight de búsqueda (opcional pero cool)
+    document.getElementById('search').addEventListener('focus', function() {
+      this.parentElement.classList.add('shadow');
+    });
+    
+    document.getElementById('search').addEventListener('blur', function() {
+      this.parentElement.classList.remove('shadow');
+    });
+  </script>
+</body>
+</html>

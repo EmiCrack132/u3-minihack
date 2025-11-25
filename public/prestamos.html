@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gestión de Préstamos</title>
+  <!-- Bootstrap CSS -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <!-- Custom CSS -->
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Navbar -->
+  <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+    <div class="container-fluid">
+      <a class="navbar-brand" href="/">🎵 Sistema de Instrumentos</a>
+      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+      <div class="collapse navbar-collapse" id="navbarNav">
+        <ul class="navbar-nav ms-auto" id="menu">
+          <!-- Se llenará dinámicamente -->
+        </ul>
+      </div>
+    </div>
+  </nav>
+
+  <div class="container page-container">
+    <div class="page-header">
+      <h1>📋 Gestión de Préstamos</h1>
+    </div>
+
+    <!-- SECCIÓN 1: PRÉSTAMOS ACTIVOS -->
+    <div class="card shadow-sm mb-4">
+      <div class="card-header bg-warning">
+        <h5 class="mb-0">⏰ Préstamos Activos</h5>
+      </div>
+      <div class="card-body">
+        <div class="table-responsive">
+          <table class="table table-hover">
+            <thead class="table-dark">
+              <tr>
+                <th>Instrumento</th>
+                <th>Usuario</th>
+                <th>Fecha Salida</th>
+                <th>Días Prestado</th>
+                <th id="th-acciones-activos">Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-activos">
+              <tr>
+                <td colspan="5" class="text-center">
+                  <div class="spinner-border text-warning" role="status">
+                    <span class="visually-hidden">Cargando...</span>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- SECCIÓN 2: NUEVO PRÉSTAMO (solo ADMIN y ASISTENTE) -->
+    <div id="formulario-prestamo" class="card shadow-sm mb-4" style="display:none;">
+      <div class="card-header bg-success text-white">
+        <h5 class="mb-0">➕ Nuevo Préstamo</h5>
+      </div>
+      <div class="card-body">
+        <form id="form-prestamo">
+          <div class="row">
+            <div class="col-md-6 mb-3">
+              <label for="instrumento_id" class="form-label">Instrumento Disponible</label>
+              <select class="form-select" id="instrumento_id" name="instrumento_id" required>
+                <option value="">Selecciona un instrumento</option>
+              </select>
+            </div>
+            
+            <div class="col-md-6 mb-3">
+              <label for="usuario_correo" class="form-label">Correo del Usuario</label>
+              <input type="email" class="form-control" id="usuario_correo" name="usuario_correo" placeholder="usuario@example.com" required>
+            </div>
+          </div>
+          
+          <button type="submit" class="btn btn-success">
+            📤 Registrar Préstamo
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <!-- SECCIÓN 3: HISTORIAL COMPLETO -->
+    <div class="card shadow-sm mb-4">
+      <div class="card-header bg-primary text-white">
+        <h5 class="mb-0">📚 Historial de Préstamos</h5>
+      </div>
+      <div class="card-body">
+        <!-- Filtros -->
+        <div class="row mb-3">
+          <div class="col-md-4">
+            <input type="text" class="form-control" id="filtro-instrumento" placeholder="Filtrar por instrumento...">
+          </div>
+          <div class="col-md-4">
+            <input type="text" class="form-control" id="filtro-usuario" placeholder="Filtrar por usuario...">
+          </div>
+          <div class="col-md-4">
+            <select class="form-select" id="filtro-estado">
+              <option value="">Todos los préstamos</option>
+              <option value="activo">Activos</option>
+              <option value="devuelto">Devueltos</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="table-responsive">
+          <table class="table table-striped">
+            <thead class="table-dark">
+              <tr>
+                <th>ID</th>
+                <th>Instrumento</th>
+                <th>Usuario</th>
+                <th>Fecha Salida</th>
+                <th>Fecha Regreso</th>
+                <th>Estado</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-historial">
+              <tr>
+                <td colspan="6" class="text-center">
+                  <div class="spinner-border text-primary" role="status">
+                    <span class="visually-hidden">Cargando...</span>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal para mensajes -->
+  <div id="modal" class="modal">
+    <div class="modal-content">
+      <div id="modal-icon" class="modal-icon"></div>
+      <h2 id="modal-title"></h2>
+      <p id="modal-message"></p>
+      <button class="modal-btn" onclick="cerrarModal()">Aceptar</button>
+    </div>
+  </div>
+
+  <!-- Bootstrap JS -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+  <script>
+    let rolUsuario = '';
+    let todosLosPrestamos = [];
+
+    // Función para mostrar modal
+    function mostrarModal(tipo, titulo, mensaje) {
+      const modal = document.getElementById('modal');
+      const icon = document.getElementById('modal-icon');
+      const title = document.getElementById('modal-title');
+      const message = document.getElementById('modal-message');
+      
+      if (tipo === 'success') {
+        icon.innerHTML = '✅';
+        icon.className = 'modal-icon success';
+      } else {
+        icon.innerHTML = '❌';
+        icon.className = 'modal-icon error';
+      }
+      
+      title.textContent = titulo;
+      message.textContent = mensaje;
+      modal.style.display = 'block';
+    }
+
+    // Función para cerrar modal
+    function cerrarModal() {
+      document.getElementById('modal').style.display = 'none';
+    }
+
+    // Cerrar modal al hacer clic fuera
+    window.onclick = function(event) {
+      const modal = document.getElementById('modal');
+      if (event.target == modal) {
+        cerrarModal();
+      }
+    }
+
+    // Cargar el menú
+    fetch('/menu')
+      .then(res => res.json())
+      .then(data => {
+        const menu = document.getElementById('menu');
+        data.forEach(item => {
+          const li = document.createElement('li');
+          li.className = 'nav-item';
+          
+          if (item.nombre === 'Cerrar Sesión') {
+            li.innerHTML = `<a class="nav-link text-warning" href="${item.url}">${item.nombre}</a>`;
+          } else {
+            li.innerHTML = `<a class="nav-link" href="${item.url}">${item.nombre}</a>`;
+          }
+          
+          menu.appendChild(li);
+        });
+      })
+      .catch(error => console.error('Error cargando el menú:', error));
+
+    // Obtener rol del usuario
+    fetch('/rol-usuario')
+      .then(res => res.json())
+      .then(data => {
+        rolUsuario = data.rol;
+        configurarPermisos();
+        cargarInstrumentosDisponibles();
+        cargarPrestamosActivos();
+        cargarHistorial();
+      });
+
+    // Configurar permisos según rol
+    function configurarPermisos() {
+      if (rolUsuario === 'ADMIN' || rolUsuario === 'ASISTENTE') {
+        document.getElementById('formulario-prestamo').style.display = 'block';
+      } else {
+        document.getElementById('th-acciones-activos').style.display = 'none';
+      }
+    }
+
+    // Cargar instrumentos disponibles para el select
+    function cargarInstrumentosDisponibles() {
+      fetch('/instrumentos')
+        .then(res => res.json())
+        .then(instrumentos => {
+          const select = document.getElementById('instrumento_id');
+          select.innerHTML = '<option value="">Selecciona un instrumento</option>';
+          
+          const disponibles = instrumentos.filter(inst => inst.estado === 'DISPONIBLE');
+          
+          if (disponibles.length === 0) {
+            select.innerHTML = '<option value="">No hay instrumentos disponibles</option>';
+            return;
+          }
+          
+          disponibles.forEach(inst => {
+            const option = document.createElement('option');
+            option.value = inst.id;
+            option.textContent = `${inst.nombre} - ${inst.categoria}`;
+            select.appendChild(option);
+          });
+        })
+        .catch(error => console.error('Error cargando instrumentos:', error));
+    }
+
+    // Cargar préstamos activos
+    function cargarPrestamosActivos() {
+      fetch('/prestamos/activos')
+        .then(res => res.json())
+        .then(prestamos => {
+          const tbody = document.getElementById('tbody-activos');
+          tbody.innerHTML = '';
+          
+          if (prestamos.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted">No hay préstamos activos</td></tr>';
+            return;
+          }
+          
+          prestamos.forEach(prestamo => {
+            // Calcular días prestado
+            const fechaSalida = new Date(prestamo.fecha_salida);
+            const hoy = new Date();
+            const diasPrestado = Math.floor((hoy - fechaSalida) / (1000 * 60 * 60 * 24));
+            
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+              <td><strong>${prestamo.instrumento_nombre}</strong></td>
+              <td>${prestamo.usuario_correo}</td>
+              <td>${new Date(prestamo.fecha_salida).toLocaleString('es-MX')}</td>
+              <td><span class="badge ${diasPrestado > 7 ? 'bg-danger' : 'bg-warning text-dark'}">${diasPrestado} día(s)</span></td>
+              <td class="td-acciones-activos">
+                ${rolUsuario === 'ADMIN' || rolUsuario === 'ASISTENTE' ? 
+                  `<button class="btn btn-sm btn-success" onclick="devolverInstrumento(${prestamo.id})">✅ Devolver</button>` : ''}
+              </td>
+            `;
+            tbody.appendChild(tr);
+          });
+
+          // Ocultar columna acciones si es AUDITOR
+          if (rolUsuario === 'AUDITOR') {
+            document.querySelectorAll('.td-acciones-activos').forEach(td => {
+              td.style.display = 'none';
+            });
+          }
+        })
+        .catch(error => {
+          console.error('Error cargando préstamos activos:', error);
+          const tbody = document.getElementById('tbody-activos');
+          tbody.innerHTML = '<tr><td colspan="5" class="text-center text-danger">Error al cargar préstamos activos</td></tr>';
+        });
+    }
+
+    // Cargar historial completo
+    function cargarHistorial() {
+      fetch('/prestamos')
+        .then(res => res.json())
+        .then(prestamos => {
+          todosLosPrestamos = prestamos;
+          mostrarHistorial(prestamos);
+        })
+        .catch(error => {
+          console.error('Error cargando historial:', error);
+          const tbody = document.getElementById('tbody-historial');
+          tbody.innerHTML = '<tr><td colspan="6" class="text-center text-danger">Error al cargar historial</td></tr>';
+        });
+    }
+
+    // Mostrar historial
+    function mostrarHistorial(prestamos) {
+      const tbody = document.getElementById('tbody-historial');
+      tbody.innerHTML = '';
+      
+      if (prestamos.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted">No hay préstamos registrados</td></tr>';
+        return;
+      }
+      
+      prestamos.forEach(prestamo => {
+        const estadoBadge = prestamo.fecha_regreso 
+          ? '<span class="badge bg-success">Devuelto</span>' 
+          : '<span class="badge bg-warning text-dark">Activo</span>';
+        
+        const fechaRegreso = prestamo.fecha_regreso 
+          ? new Date(prestamo.fecha_regreso).toLocaleString('es-MX')
+          : '-';
+        
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${prestamo.id}</td>
+          <td>${prestamo.instrumento_nombre}</td>
+          <td>${prestamo.usuario_correo}</td>
+          <td>${new Date(prestamo.fecha_salida).toLocaleString('es-MX')}</td>
+          <td>${fechaRegreso}</td>
+          <td>${estadoBadge}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    // Filtros del historial
+    document.getElementById('filtro-instrumento').addEventListener('keyup', filtrarHistorial);
+    document.getElementById('filtro-usuario').addEventListener('keyup', filtrarHistorial);
+    document.getElementById('filtro-estado').addEventListener('change', filtrarHistorial);
+
+    function filtrarHistorial() {
+      const filtroInstrumento = document.getElementById('filtro-instrumento').value.toLowerCase();
+      const filtroUsuario = document.getElementById('filtro-usuario').value.toLowerCase();
+      const filtroEstado = document.getElementById('filtro-estado').value;
+      
+      const prestamosFiltrados = todosLosPrestamos.filter(prestamo => {
+        const matchInstrumento = prestamo.instrumento_nombre.toLowerCase().includes(filtroInstrumento);
+        const matchUsuario = prestamo.usuario_correo.toLowerCase().includes(filtroUsuario);
+        let matchEstado = true;
+        
+        if (filtroEstado === 'activo') {
+          matchEstado = !prestamo.fecha_regreso;
+        } else if (filtroEstado === 'devuelto') {
+          matchEstado = !!prestamo.fecha_regreso;
+        }
+        
+        return matchInstrumento && matchUsuario && matchEstado;
+      });
+      
+      mostrarHistorial(prestamosFiltrados);
+    }
+
+    // Registrar nuevo préstamo
+    document.getElementById('form-prestamo').addEventListener('submit', (e) => {
+      e.preventDefault();
+      
+      const datos = {
+        instrumento_id: document.getElementById('instrumento_id').value,
+        usuario_correo: document.getElementById('usuario_correo').value
+      };
+
+      fetch('/prestamos', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(datos)
+      })
+      .then(res => {
+        if (!res.ok) {
+          return res.json().then(err => {
+            throw new Error(err.error || 'Error al registrar préstamo');
+          });
+        }
+        return res.json();
+      })
+      .then(data => {
+        mostrarModal('success', '¡Éxito!', data.mensaje);
+        document.getElementById('form-prestamo').reset();
+        cargarInstrumentosDisponibles();
+        cargarPrestamosActivos();
+        cargarHistorial();
+      })
+      .catch(err => {
+        mostrarModal('error', 'Error', err.message);
+      });
+    });
+
+    // Devolver instrumento
+    function devolverInstrumento(prestamoId) {
+      if (!confirm('¿Confirmar devolución del instrumento?')) return;
+      
+      fetch(`/prestamos/${prestamoId}/devolver`, {
+        method: 'PUT'
+      })
+      .then(res => {
+        if (!res.ok) {
+          return res.json().then(err => {
+            throw new Error(err.error || 'Error al devolver instrumento');
+          });
+        }
+        return res.json();
+      })
+      .then(data => {
+        mostrarModal('success', '¡Devuelto!', data.mensaje);
+        cargarInstrumentosDisponibles();
+        cargarPrestamosActivos();
+        cargarHistorial();
+      })
+      .catch(err => {
+        mostrarModal('error', 'Error', err.message);
+      });
+    }
+  </script>
+</body>
+</html>
